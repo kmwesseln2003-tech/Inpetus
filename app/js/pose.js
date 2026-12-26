@@ -2,20 +2,17 @@
 // player the person tapped at contact and works outward in both directions,
 // zooming in on them each time so other players are ignored.
 import { dist, torso } from './geometry.js';
+import { loadVision, readJson } from './files.js';
 
-const vendor = new URL('../vendor/', import.meta.url);
 let landmarker;
 
 async function load() {
-  const { PoseLandmarker } = await import(new URL('vision_bundle.mjs', vendor));
-  const files = {
-    wasmLoaderPath: new URL('vision_wasm_internal.js', vendor).href,
-    wasmBinaryPath: new URL('vision_wasm_internal.wasm', vendor).href,
-  };
-  const res = await fetch(new URL('pose_landmarker_full.json', vendor));
-  if (!res.ok) throw new Error('The body-tracking model did not load. Check your connection and try again.');
-  const model = Uint8Array.from(atob((await res.json()).base64), (c) => c.charCodeAt(0));
-  const create = (delegate) => PoseLandmarker.createFromOptions(files, {
+  const { PoseLandmarker, engine } = await loadVision();
+  const { base64 } = await readJson('vendor/pose_landmarker_full.json').catch(() => {
+    throw new Error('The body-tracking model did not load. Check your connection and try again.');
+  });
+  const model = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const create = (delegate) => PoseLandmarker.createFromOptions(engine(), {
     baseOptions: { modelAssetBuffer: model.slice(), delegate },
     runningMode: 'IMAGE', numPoses: 3,
     minPoseDetectionConfidence: 0.35, minPosePresenceConfidence: 0.35,
