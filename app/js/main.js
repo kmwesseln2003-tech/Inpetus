@@ -274,7 +274,7 @@ async function loadSample(id) {
   $('example-pick').hidden = false;
   state.clips = sample.clips.map(unpack);
   state.time = 0;
-  $('note').textContent = sample.note;
+  $('note').textContent = `${sample.note} Loading the pictures…`;
   $('credit').replaceChildren(text('Example videos: '), ...sample.clips.flatMap((c, i) =>
     [text(i ? ', ' : ''), el('a', { href: c.page, target: '_blank', rel: 'noopener' }, `“${c.title}” by ${c.author}`)]),
   text(', used under the '), el('a', { href: 'https://www.pexels.com/license/', target: '_blank', rel: 'noopener' }, 'Pexels License'), text('. The players do not endorse this page.'));
@@ -288,6 +288,7 @@ async function loadSample(id) {
       if (state.clips.includes(clip)) clip.images = images; else releaseFrames(images);
     } catch { /* the skeleton still plays without the picture */ }
   }));
+  if (state.sample && state.clips[0]?.id === sample.clips[0].id) $('note').textContent = sample.note;
   renderFocus(); paint();
 }
 
