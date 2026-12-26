@@ -22,7 +22,7 @@ export function drawFrame(canvas, { image, pose, hand, crop, highlight, mark }) 
   if (!pose) return;
   g.setTransform(k, 0, 0, k, -crop.x * k, -crop.y * k);
   g.lineCap = 'round';
-  const thick = Math.max(2.5, canvas.width / 170) / k;
+  const thick = Math.max(3, canvas.width / 120) / k;
   for (const bone of BONES) {
     const [a, b] = bone.map((i) => pose[i]);
     if (Math.min(a.v, b.v) < 0.15) continue;
@@ -34,7 +34,7 @@ export function drawFrame(canvas, { image, pose, hand, crop, highlight, mark }) 
     }
   }
   g.globalAlpha = 1;
-  if (mark) drawAngle(g, mark, 1 / k);
+  if (mark) drawAngle(g, mark, canvas.width / 420 / k);
 }
 
 /** Which bones to light up for a check. */
@@ -52,15 +52,45 @@ export function bonesFor(id, hand) {
   }[id];
 }
 
-/** A portrait crop around the hitter, for the stills beside the advice. */
-export function cropAround(pose, width, height, ratio = 3 / 4) {
-  const xs = pose.map((p) => p.x), ys = pose.map((p) => p.y);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  let h = Math.max((y1 - y0) * 1.25, ((x1 - x0) * 1.25) / ratio);
-  h = Math.min(h, height, width / ratio);
-  const w = h * ratio;
-  const clamp = (v, max) => Math.max(0, Math.min(max, v));
-  return { x: clamp((x0 + x1) / 2 - w / 2, width - w), y: clamp((y0 + y1) / 2 - h / 2, height - h), w, h };
+/** Whether a crop of this shape can hold the hitter's whole body, and the ball above it, in every frame. */
+export function fits(clip, ratio) {
+  const tallest = Math.max(...clip.result.pixels.filter(Boolean).map((pose) => {
+    const ys = pose.map((p) => p.y);
+    return Math.max(...ys) - Math.min(...ys);
+  }));
+  return tallest * 1.25 <= Math.min(clip.height, clip.width / ratio);
+}
+
+/**
+ * A crop for every frame that keeps the hitter large. It trails the hitter rather
+ * than locking on, so the jump still shows as a jump.
+ */
+export function followHitter(poses, { width, height, fps }, ratio) {
+  const boxes = poses.map((pose) => {
+    if (!pose) return null;
+    const xs = pose.map((p) => p.x), ys = pose.map((p) => p.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    return [(x0 + x1) / 2, (y0 + y1) / 2, Math.max(y1 - y0, (x1 - x0) / ratio)];
+  });
+  const reach = Math.max(1, Math.round(0.4 * fps));
+  return boxes.map((_, i) => {
+    let total = 0;
+    const sum = [0, 0, 0];
+    for (let k = Math.max(0, i - 3 * reach); k <= Math.min(boxes.length - 1, i + 3 * reach); k++) {
+      if (!boxes[k]) continue;
+      const weight = Math.exp(-2 * ((k - i) / reach) ** 2);
+      total += weight;
+      boxes[k].forEach((v, n) => { sum[n] += v * weight; });
+    }
+    const [cx, cy, size] = total ? sum.map((v) => v / total) : [width / 2, height / 2, height];
+    const own = boxes[i];
+    // Widen when an arm or a leg would be cut off, and leave room above for the ball.
+    const need = own ? 2 * Math.max(Math.abs(own[1] - cy) + own[2] / 2, 0) : size;
+    const h = Math.min(height, width / ratio, Math.max(size * 1.45, need * 1.15));
+    const w = h * ratio;
+    const clamp = (v, max) => Math.max(0, Math.min(max, v));
+    return { x: clamp(cx - w / 2, width - w), y: clamp(cy - h * 0.54, height - h), w, h };
+  });
 }
 
 /** The angle a check measured, as { from, at, to } points, or null when it is not an angle. */
@@ -91,7 +121,7 @@ function drawAngle(g, { from, at, to, label }, px) {
   g.fillStyle = '#ffffff66'; g.fill();
   g.strokeStyle = '#fff'; g.lineWidth = 3 * px; g.stroke();
   const middle = start + sweep / 2, size = 30 * px;
-  g.font = `700 ${size}px 'Barlow Condensed', sans-serif`;
+  g.font = `700 ${size}px Archivo, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const x = at.x + Math.cos(middle) * radius * 1.85, y = at.y + Math.sin(middle) * radius * 1.85;
   const w = g.measureText(label).width + 16 * px, h = size * 1.25;
