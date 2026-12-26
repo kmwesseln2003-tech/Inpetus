@@ -4,6 +4,8 @@ import { extractFrames, measureFps, openVideo, releaseFrames, seek } from './vid
 import { trackPlayer } from './pose.js';
 import { cameraPath } from './camera.js';
 
+const CONTROLS = ['ed-back', 'ed-next', 'ed-scrub', 'ed-view', 'ed-slow'];
+
 /** Resolves with a tracked clip, or null if the person cancels. */
 export async function editClip(file, position) {
   const dialog = $('editor'), video = $('editor-video'), scrub = $('ed-scrub');
@@ -14,6 +16,8 @@ export async function editClip(file, position) {
   let tap = null, reader = null, fileFps = 30, busy = false, images = null;
 
   $('editor-title').textContent = position ? `Mark contact, ${position}` : 'Mark contact';
+  // The previous clip leaves these locked when it finishes.
+  for (const id of CONTROLS) $(id).disabled = false;
   target.hidden = true; go.disabled = true; bar.hidden = true; scrub.value = 0;
   $('ed-view').value = ''; status.textContent = 'Opening the video…';
   dialog.showModal();
@@ -31,7 +35,7 @@ export async function editClip(file, position) {
     const on = (node, type, fn) => node.addEventListener(type, fn, { signal });
     const lock = (value) => {
       busy = value;
-      for (const id of ['ed-back', 'ed-next', 'ed-scrub', 'ed-view', 'ed-slow']) $(id).disabled = value;
+      for (const id of CONTROLS) $(id).disabled = value;
       go.disabled = value || !tap;
     };
     const show = (time) => {

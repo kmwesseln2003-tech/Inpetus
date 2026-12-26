@@ -35,6 +35,8 @@ The studies used 3D motion capture on trained players. Reeser measured 14 colleg
 
 ## Known limits
 
+- From the side, the head can hide the hitting arm while it loads. The app then says it could not see the elbow bend instead of guessing.
+- A clip that starts after the arms have swung back gives no backswing reading.
 - Limbs pointing at the camera read wrong in flat video.
 - Fast arms blur, so contact numbers can be off by several degrees.
 - Drill sets and reps are our suggestion.

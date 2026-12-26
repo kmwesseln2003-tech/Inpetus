@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { angle, dropOutliers, smooth } from '../app/js/geometry.js';
+import { angle, dropOutliers, side, smooth } from '../app/js/geometry.js';
 import { facing, findEvents, guessHand, guessView } from '../app/js/events.js';
 import { measure } from '../app/js/metrics.js';
 import { coach, scoreCheck } from '../app/js/coach.js';
@@ -74,6 +74,31 @@ for (const [name, options, expected] of [
     assert.equal(new Set(plan.drills.map((d) => d.id)).size, plan.drills.length);
   });
 }
+
+test('an arm hidden behind the head is not scored as too straight', () => {
+  const { frames, contact, fps } = figure({ fps: 60 });
+  const events = findEvents(frames, contact, fps, 'right');
+  assert.ok(measure({ frames, events, hand: 'right', fps }).armLoad);
+  for (let i = events.takeoff; i < contact - 3; i++) side(frames[i], 'right', 'Wrist').v = 0.2;
+  assert.equal(measure({ frames, events, hand: 'right', fps }).armLoad, null);
+});
+
+test('the backswing survives left and right being swapped partway', () => {
+  const { frames, contact, fps } = figure({ fps: 60 });
+  const events = findEvents(frames, contact, fps, 'right');
+  const run = () => measure({ frames, events, hand: 'right', fps }).backswing;
+  const { value, at } = run();
+  for (const [i, f] of frames.entries()) side(f, i < at + 3 ? 'left' : 'right', 'Elbow').v = 0.1;
+  near(run().value, value, 4, 'backswing');
+});
+
+test('a clip that starts after the arms peak gives no backswing', () => {
+  const { frames, contact, fps } = figure({ fps: 60 });
+  const events = findEvents(frames, contact, fps, 'right');
+  const cut = measure({ frames, events, hand: 'right', fps }).backswing.at + 2;
+  const late = Object.fromEntries(Object.entries(events).map(([k, v]) => [k, typeof v === 'number' ? v - cut : v]));
+  assert.equal(measure({ frames: frames.slice(cut), events: late, hand: 'right', fps }).backswing, null);
+});
 
 test('the better camera angle wins, and a conflict lowers trust', () => {
   const clip = (id, view, value) => ({ id, view, metrics: { contactShoulder: { value, vis: 0.9, at: 1 } } });
