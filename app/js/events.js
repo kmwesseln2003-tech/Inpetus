@@ -27,6 +27,13 @@ export function guessHand(frame) {
   return frame[LM.leftWrist].y < frame[LM.rightWrist].y ? 'left' : 'right';
 }
 
+/** How wide the shoulders look around a frame, in torso lengths. Near 0 from the side, about 0.7 face on. */
+export function shoulderSpread(frames, i) {
+  const near = frames.slice(Math.max(0, i - 2), i + 3).filter(Boolean);
+  const T = torsoLength(near);
+  return Math.abs(median(near.map((f) => (f[LM.rightShoulder].x - f[LM.leftShoulder].x) / T)));
+}
+
 /**
  * Camera angle, from how wide the shoulders look around contact. Hitters often
  * plant turned toward one sideline, but square up to the net as they hit.

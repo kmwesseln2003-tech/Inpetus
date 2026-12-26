@@ -16,7 +16,7 @@ Open the address it prints. A phone on the same Wi-Fi can use the second address
 
 ### As one file
 
-`npm run build` (after `npm run setup`) writes `dist/Inpetus.html`, about 46 MB. It holds the whole app and the examples. Double-click it to open it in a browser. It needs no server and no internet connection, and a policy in the page blocks every network request. Saved swings stay in the browser that saved them.
+`npm run build` (after `npm run setup`) writes `dist/Inpetus.html`, about 54 MB. It holds the whole app and the examples. Double-click it to open it in a browser. It needs no server and no internet connection, and a policy in the page blocks every network request. Saved swings stay in the browser that saved them.
 
 ### As a website
 
@@ -42,6 +42,7 @@ Plain HTML, CSS and JavaScript modules. Only the single-file copy needs a build 
 | `app/js/pose.js` | Follows the hitter with MediaPipe Pose |
 | `app/js/camera.js` | Cancels camera movement |
 | `app/js/events.js`, `metrics.js` | Finds the moments and measures them |
+| `app/js/speed.js` | Notices slow motion that was not marked, from how fast the jump falls |
 | `app/js/rubric.js` | Ranges, advice, drills and sources |
 | `app/js/coach.js` | Combines angles and picks the focus |
 | `app/js/main.js`, `editor.js`, `draw.js` | The interface |

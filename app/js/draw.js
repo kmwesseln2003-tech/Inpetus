@@ -1,5 +1,5 @@
 // Draws a still with the tracked body over it.
-import { BONES, LM, other } from './geometry.js';
+import { BONES, LM, mid, other, side } from './geometry.js';
 
 const COLOURS = { hitting: '#ffd42e', other: '#7fe3e8', trunk: '#ffffff' };
 
@@ -9,8 +9,11 @@ function boneColour([a, b], hand) {
   return (a % 2 === 1 ? 'left' : 'right') === hand ? COLOURS.hitting : COLOURS.other;
 }
 
-/** @param crop { x, y, w, h } part of the picture to show, in picture pixels */
-export function drawFrame(canvas, { image, pose, hand, crop, highlight }) {
+/**
+ * @param crop { x, y, w, h } part of the picture to show, in picture pixels
+ * @param mark { from, at, to, label } an angle to draw at a joint
+ */
+export function drawFrame(canvas, { image, pose, hand, crop, highlight, mark }) {
   const g = canvas.getContext('2d');
   const k = canvas.width / crop.w;
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -31,6 +34,7 @@ export function drawFrame(canvas, { image, pose, hand, crop, highlight }) {
     }
   }
   g.globalAlpha = 1;
+  if (mark) drawAngle(g, mark, 1 / k);
 }
 
 /** Which bones to light up for a check. */
@@ -57,4 +61,40 @@ export function cropAround(pose, width, height, ratio = 3 / 4) {
   const w = h * ratio;
   const clamp = (v, max) => Math.max(0, Math.min(max, v));
   return { x: clamp((x0 + x1) / 2 - w / 2, width - w), y: clamp((y0 + y1) / 2 - h / 2, height - h), w, h };
+}
+
+/** The angle a check measured, as { from, at, to } points, or null when it is not an angle. */
+export function angleFor(id, pose, hand, limb) {
+  const joint = (s, a, b, c) => ({ from: side(pose, s, a), at: side(pose, s, b), to: side(pose, s, c) });
+  switch (id) {
+    case 'backswing': return joint(limb, 'Hip', 'Shoulder', 'Elbow');
+    case 'kneeBend': return joint(hand, 'Hip', 'Knee', 'Ankle');
+    case 'landingKnee': return joint(limb, 'Hip', 'Knee', 'Ankle');
+    case 'armLoad': case 'contactElbow': return joint(hand, 'Shoulder', 'Elbow', 'Wrist');
+    case 'contactShoulder': return joint(hand, 'Hip', 'Shoulder', 'Elbow');
+    case 'trunkLean': {
+      const at = mid(side(pose, 'left', 'Hip'), side(pose, 'right', 'Hip'));
+      return { from: { x: at.x, y: at.y - 1 }, at, to: mid(side(pose, 'left', 'Shoulder'), side(pose, 'right', 'Shoulder')) };
+    }
+    default: return null;
+  }
+}
+
+/** @param px size of one canvas pixel in picture pixels */
+function drawAngle(g, { from, at, to, label }, px) {
+  const start = Math.atan2(from.y - at.y, from.x - at.x);
+  let sweep = Math.atan2(to.y - at.y, to.x - at.x) - start;
+  if (sweep > Math.PI) sweep -= 2 * Math.PI;
+  if (sweep < -Math.PI) sweep += 2 * Math.PI;
+  const radius = 46 * px;
+  g.beginPath(); g.moveTo(at.x, at.y); g.arc(at.x, at.y, radius, start, start + sweep, sweep < 0); g.closePath();
+  g.fillStyle = '#ffffff66'; g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 3 * px; g.stroke();
+  const middle = start + sweep / 2, size = 30 * px;
+  g.font = `700 ${size}px 'Barlow Condensed', sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const x = at.x + Math.cos(middle) * radius * 1.85, y = at.y + Math.sin(middle) * radius * 1.85;
+  const w = g.measureText(label).width + 16 * px, h = size * 1.25;
+  g.fillStyle = '#10201f'; g.fillRect(x - w / 2, y - h / 2, w, h);
+  g.fillStyle = '#fff'; g.fillText(label, x, y + 2 * px);
 }

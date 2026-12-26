@@ -1,7 +1,7 @@
 // Turns one tracked clip into numbers. Each measurement returns
 // { value, vis, at } or null when the clip does not show it.
 import { angle, dist, localTorso, other, side, torso } from './geometry.js';
-import { facing } from './events.js';
+import { facing, shoulderSpread } from './events.js';
 
 const DEG = 180 / Math.PI;
 const visible = (...points) => Math.min(...points.map((p) => p.v));
@@ -43,7 +43,7 @@ export function measure(clip) {
     const sh = side(f, s, 'Shoulder'), el = side(f, s, 'Elbow'), hip = side(f, s, 'Hip');
     const a = { x: (el.x - sh.x) * dir, y: el.y - sh.y };
     const t = { x: (hip.x - sh.x) * dir, y: hip.y - sh.y };
-    return { value: Math.atan2(t.x * a.y - t.y * a.x, t.x * a.x + t.y * a.y) * DEG, vis: visible(sh, el, hip) };
+    return { value: Math.atan2(t.x * a.y - t.y * a.x, t.x * a.x + t.y * a.y) * DEG, vis: visible(sh, el, hip), limb: s };
   };
 
   const out = {};
@@ -55,6 +55,8 @@ export function measure(clip) {
   out.backswing = mostly(beforePlant, e.takeoff, swing) ? extreme(beforePlant, e.takeoff, 1, swing) : null;
   // Furthest back on the very first frame means the clip starts after the real peak.
   if (out.backswing?.at === 0) out.backswing = null;
+  // No shoulder reaches this far back. The arm is lifting toward or away from the camera.
+  if (out.backswing?.value > 140) out.backswing = null;
 
   out.trunkLean = extreme(beforePlant, e.takeoff, 1, (f) => {
     const t = torso(f);
@@ -101,14 +103,18 @@ export function measure(clip) {
     }
   }
 
-  out.followThrough = extreme(e.contact, e.contact + span(0.45), 1, (f) => {
+  // From behind, the body hides the arm as it finishes. That is not a short swing.
+  const finish = (f) => {
     const w = side(f, hand, 'Wrist'), t = torso(f);
     return { value: (w.y - t.shoulder.y) / dist(t.shoulder, t.hip), vis: visible(w, t.shoulder) };
-  });
+  };
+  out.followThrough = mostly(e.contact, e.contact + span(0.45), finish)
+    ? extreme(e.contact, e.contact + span(0.45), 1, finish) : null;
   if (last - e.contact < span(0.2)) out.followThrough = null;
 
   if (e.landing !== null) {
-    const deepest = (s) => extreme(e.landing, e.landing + span(0.35), -1, (f) => knee(f, s));
+    const absorb = e.landing + span(0.35);
+    const deepest = (s) => (mostly(e.landing, absorb, (f) => knee(f, s)) ? extreme(e.landing, absorb, -1, (f) => ({ ...knee(f, s), limb: s })) : null);
     const l = deepest('left'), r = deepest('right');
     // The stiffer knee takes the load, so it is the one to report.
     if (last - e.landing >= span(0.12)) out.landingKnee = l && r ? (l.value > r.value ? l : r) : l ?? r;
@@ -119,6 +125,10 @@ export function measure(clip) {
         vis: visible(side(f, 'left', 'Ankle'), side(f, 'right', 'Ankle')), at: e.landing,
       };
     }
+  }
+  // These read the body from the side. Turned to face the camera, they are only rough.
+  for (const id of ['backswing', 'trunkLean', 'kneeBend']) {
+    if (out[id]) out[id].turned = shoulderSpread(frames, out[id].at) >= 0.5;
   }
   return out;
 }

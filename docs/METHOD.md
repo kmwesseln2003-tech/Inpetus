@@ -35,6 +35,8 @@ The studies used 3D motion capture on trained players. Reeser measured 14 colleg
 
 ## Known limits
 
+- Backswing, chest lean and knee bend read the body from the side. Hitters often plant turned toward the camera, and those readings are then marked rough, not counted, and never picked as a fix.
+- The slow-motion check assumes a torso of about half a meter. It asks, and never changes the speed by itself.
 - From the side, the head can hide the hitting arm while it loads. The app then says it could not see the elbow bend instead of guessing.
 - A clip that starts after the arms have swung back gives no backswing reading.
 - Limbs pointing at the camera read wrong in flat video.

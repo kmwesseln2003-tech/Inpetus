@@ -2,7 +2,7 @@ import { clipUrl, readJson } from './files.js';
 import { $, el, link } from './dom.js';
 import { analyse } from './analyse.js';
 import { coach } from './coach.js';
-import { bonesFor, cropAround, drawFrame } from './draw.js';
+import { angleFor, bonesFor, cropAround, drawFrame } from './draw.js';
 import { editClip } from './editor.js';
 import { EVENTS } from './events.js';
 import { PHASES, SOURCES } from './rubric.js';
@@ -15,6 +15,8 @@ const MAX_CLIPS = 3;
 
 const state = { clips: [], sample: true, plan: null, time: 0, playing: false, adjust: null };
 const surface = () => document.querySelector('input[name=surface]:checked').value;
+const setSurface = (value) => { $(`surface-${value}`).checked = true; };
+let ownSurface = 'indoor'; // what the person chose, apart from what an example sets
 const frameAt = (clip, time) =>
   Math.max(0, Math.min(clip.raw.length - 1, clip.result.events.contact + Math.round(time * clip.fps)));
 const timeOf = (clip, frame) => (frame - clip.result.events.contact) / clip.fps;
@@ -44,14 +46,12 @@ function setTime(time) {
 function pause() { state.playing = false; $('play').textContent = 'Play'; }
 function play() {
   state.playing = true; $('play').textContent = 'Pause';
-  if (state.time >= Number($('scrub').max) - 0.01) state.time = Number($('scrub').min);
   let last = performance.now();
   const tick = (now) => {
     if (!state.playing) return;
     const next = state.time + ((now - last) / 1000) * Number($('speed').value);
     last = now;
-    if (next >= Number($('scrub').max)) { setTime(next); pause(); return; }
-    setTime(next);
+    setTime(next >= Number($('scrub').max) ? Number($('scrub').min) : next); // loops until paused
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -123,7 +123,9 @@ function still(result) {
   const pose = clip.result.pixels[result.at];
   const canvas = el('canvas', { width: 420, height: 560, role: 'img', 'aria-label': `${result.check.name}, your frame` });
   if (pose) {
+    const angle = angleFor(result.check.id, pose, clip.result.hand, result.limb);
     drawFrame(canvas, {
+      mark: angle && { ...angle, label: result.check.format(result.value) },
       image: clip.images?.[result.at], pose, hand: clip.result.hand,
       crop: cropAround(pose, clip.width, clip.height), highlight: bonesFor(result.check.id, clip.result.hand),
     });
@@ -140,9 +142,10 @@ const sourceLinks = (check) => check.sources.flatMap((id, i) => [i ? text(', ') 
 
 function renderFocus() {
   const { focus, seen } = state.plan;
+  $('focus-title').textContent = focus.length ? 'Work on this first' : 'Nothing to fix here';
   if (!focus.length) {
     $('focus').replaceChildren(el('p', {}, seen
-      ? 'Nothing stood out in what these angles show. Check the list below for anything not seen, and film the angle it asks for.'
+      ? 'The checks these angles show look sound. The list below shows what was not seen, and where to film from.'
       : 'These angles did not show enough to judge. Film your whole body from the side, with the phone held still.'));
     return;
   }
@@ -171,7 +174,7 @@ function renderDrills() {
 
 function renderChecks() {
   const { results, onTarget, seen } = state.plan;
-  $('tally').textContent = `${onTarget} of the ${seen} checks these angles could show are on target.`;
+  $('tally').textContent = seen ? `${onTarget} of the ${seen} checks these angles show clearly are on target.` : 'These angles show none of the checks clearly.';
   const words = { good: 'On target', close: 'Close', work: 'Needs work' };
   $('checks').replaceChildren(...PHASES.flatMap(([phase, title]) => [
     el('h3', { class: 'phase' }, title),
@@ -182,15 +185,17 @@ function renderChecks() {
       const right = r.status === 'unseen'
         ? el('p', {}, r.need ? `Not visible from these angles. Film from ${FROM[r.need]}.` : 'Not seen clearly in this clip.')
         : el('div', {},
-          el('span', { class: 'value' }, `${c.format(r.value)} `),
-          el('span', { class: `value ${r.status}` }, words[r.status]),
+          el('div', { class: 'result' },
+            el('span', { class: 'value' }, c.format(r.value)),
+            r.turned ? el('span', { class: 'value rough' }, 'Rough reading') : el('span', { class: `value ${r.status}` }, words[r.status]),
+            el('button', { type: 'button', 'aria-label': `Show the frame for ${c.name.toLowerCase()}`, onclick: () => {
+              pause(); setTime(timeOf(state.clips.find((k) => k.id === r.clip), r.at));
+              $('clips').scrollIntoView({ block: 'start' });
+            } }, 'Show the frame')),
           el('div', { class: 'meter', 'aria-hidden': 'true' },
             el('i', { style: `left:${pos(c.good[0])}%;width:${pos(c.good[1]) - pos(c.good[0])}%` }),
             el('b', { style: `left:${pos(r.value)}%` })),
-          el('button', { type: 'button', onclick: () => {
-            pause(); setTime(timeOf(state.clips.find((k) => k.id === r.clip), r.at));
-            $('clips').scrollIntoView({ block: 'start' });
-          } }, 'Show the frame'));
+          r.turned && el('p', { class: 'small' }, 'The hitter was turned toward or away from the camera here, so this is not counted.'));
       return el('div', { class: 'check' },
         el('div', {}, el('h4', {}, c.name), el('p', {}, c.measures),
           el('details', {}, el('summary', {}, 'Where the goal comes from'),
@@ -217,7 +222,7 @@ function renderHistory() {
   $('history').replaceChildren(list.length
     ? el('ul', {}, ...list.map((h) => el('li', {},
       el('strong', {}, new Date(h.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })),
-      el('span', {}, `${h.surface === 'beach' ? 'Beach' : 'Indoor'}, ${h.onTarget} of ${h.seen} on target. ${h.focus.length ? `Working on: ${h.focus.join(', ').toLowerCase()}.` : 'No fixes.'}`),
+      el('span', {}, `${h.sample ? 'Example swing. ' : ''}${h.surface === 'beach' ? 'Beach' : 'Indoor'}, ${h.onTarget} of ${h.seen} on target. ${h.focus.length ? `Working on: ${h.focus.join(', ').toLowerCase()}.` : 'No fixes.'}`),
       el('button', { type: 'button', onclick: () => { writeHistory(readHistory().filter((x) => x.at !== h.at)); renderHistory(); } }, 'Delete'))))
     : el('p', {}, 'Nothing saved yet. Results stay in this browser only, so your phone and computer keep separate lists.'));
 }
@@ -239,13 +244,17 @@ async function addFiles(files) {
     if (!state.sample && state.clips.length >= MAX_CLIPS) { skipped = list.length - i; break; }
     const clip = await editClip(file, list.length > 1 ? `video ${i + 1} of ${list.length}` : '');
     if (!clip) continue;
-    if (state.sample) { state.clips.forEach((c) => releaseFrames(c.images)); state.clips = []; state.sample = false; }
+    if (state.sample) {
+      loading?.abort();
+      state.clips.forEach((c) => releaseFrames(c.images)); state.clips = []; state.sample = false;
+      setSurface(ownSurface);
+    }
     clip.id = crypto.randomUUID?.() ?? String(Date.now() + i);
     clip.choice.hand = state.clips[0]?.result.hand;
     state.clips.push(clip);
     state.time = 0;
     refresh();
-    $('credit').textContent = ''; $('example-pick').hidden = true;
+    $('credit').textContent = ''; $('examples').hidden = true;
     $('note').textContent = clip.tracked < 0.6
       ? 'The hitter was lost for part of that clip, so some checks may be missing. A steadier, closer video helps.'
       : 'Your videos stay on this device. Check that the skeleton follows you before trusting the numbers.';
@@ -259,35 +268,48 @@ const unpack = (sample) => ({
   path: sample.path.map(([x, y]) => ({ x, y })),
 });
 
-let samples = null;
+let samples = null, loading = null;
 async function loadSample(id) {
   pause();
   state.sample = true;
-  if (!samples) {
-    samples = await readJson('sample/sample.json');
-  }
+  samples ??= await readJson('sample/sample.json');
   if (!state.sample) return;
+  // Switching examples stops the pictures still loading for the last one.
+  loading?.abort();
+  loading = new AbortController();
+  const { signal } = loading;
   const sample = samples.find((s) => s.id === id) ?? samples[0];
   state.clips.forEach((c) => releaseFrames(c.images));
-  $('example').replaceChildren(...samples.map((s) => el('option', { value: s.id, selected: s === sample }, s.label)));
-  $('example-pick').hidden = false;
+  $('examples').hidden = false;
+  if (!$('examples').childElementCount) {
+    $('examples').append(...samples.map((s) => el('button', { type: 'button', 'data-example': s.id, onclick: () => loadSample(s.id) },
+      el('img', { src: s.thumb, alt: '', width: 48, height: 60 }), s.label)));
+  }
+  for (const b of $('examples').children) b.setAttribute('aria-pressed', b.dataset.example === sample.id);
   state.clips = sample.clips.map(unpack);
   state.time = 0;
-  $(sample.surface === 'beach' ? 'surface-beach' : 'surface-indoor').checked = true;
+  setSurface(sample.surface ?? 'indoor');
   $('note').textContent = `${sample.note} Loading the pictures…`;
   $('credit').replaceChildren(text('Example videos: '), ...sample.clips.flatMap((c, i) =>
     [text(i ? ', ' : ''), el('a', { href: c.page, target: '_blank', rel: 'noopener' }, `“${c.title}” by ${c.author}`)]),
   text(', used under the '), el('a', { href: 'https://www.pexels.com/license/', target: '_blank', rel: 'noopener' }, 'Pexels License'), text('. The players do not endorse this page.'));
   refresh();
   // The numbers come ready-made; the pictures are read from the videos meanwhile.
-  await Promise.all(state.clips.map(async (clip) => {
-    try {
-      const video = await openVideo(clipUrl(clip.file));
-      const { images } = await extractFrames(video, clip.read);
-      if (state.clips.includes(clip)) clip.images = images; else releaseFrames(images);
-    } catch { /* the skeleton still plays without the picture */ }
+  const loaded = await Promise.all(state.clips.map(async (clip) => {
+    for (let tries = 0; tries < 2 && !signal.aborted; tries++) {
+      try {
+        const video = await openVideo(clipUrl(clip.file));
+        const { images } = await extractFrames(video, { ...clip.read, signal });
+        if (!state.clips.includes(clip)) { releaseFrames(images); return false; }
+        clip.images = images;
+        return true;
+      } catch (error) { if (!signal.aborted) console.warn('Example pictures:', error); }
+    }
+    return false; // the skeleton still plays without the picture
   }));
-  if (state.sample && state.clips[0]?.id === sample.clips[0].id) $('note').textContent = sample.note;
+  if (signal.aborted) return;
+  $('note').textContent = loaded.every(Boolean) ? sample.note
+    : `${sample.note} Some pictures did not load, so only the tracked body shows. Choose the example again to retry.`;
   renderFocus(); paint();
 }
 
@@ -298,7 +320,24 @@ $('files').addEventListener('change', async (e) => {
   e.target.value = '';
   await addFiles(files);
 });
-$('example').addEventListener('change', (e) => loadSample(e.target.value));
+
+// On a computer, videos can be dropped anywhere on the page.
+const dragging = (e) => e.dataTransfer?.types.includes('Files') && !$('editor').open;
+addEventListener('dragover', (e) => { if (dragging(e)) { e.preventDefault(); $('drop').hidden = false; } });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('drop').hidden = true; });
+addEventListener('drop', (e) => {
+  $('drop').hidden = true;
+  if (!dragging(e)) return;
+  e.preventDefault();
+  const videos = [...e.dataTransfer.files].filter((f) => f.type.startsWith('video/'));
+  if (videos.length) addFiles(videos); else $('note').textContent = 'That is not a video file.';
+});
+// Space plays, arrows step, unless a control is using those keys.
+addEventListener('keydown', (e) => {
+  if ($('editor').open || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, select, button, summary, a')) return;
+  const act = { ' ': () => (state.playing ? pause() : play()), ArrowLeft: () => nudge(-1), ArrowRight: () => nudge(1) }[e.key];
+  if (act) { e.preventDefault(); act(); }
+});
 $('hand').addEventListener('change', (e) => {
   for (const c of state.clips) c.choice.hand = e.target.value;
   if (state.clips.length) refresh();
@@ -308,7 +347,7 @@ $('scrub').addEventListener('input', (e) => { pause(); setTime(Number(e.target.v
 const nudge = (n) => { pause(); setTime(state.time + n * Number($('scrub').step)); };
 $('back').addEventListener('click', () => nudge(-1));
 $('next').addEventListener('click', () => nudge(1));
-$('surface').addEventListener('change', () => { if (state.clips.length) refresh(); });
+$('surface').addEventListener('change', () => { ownSurface = surface(); if (state.clips.length) refresh(); });
 $('save').addEventListener('click', () => {
   if (!state.plan) return;
   const entry = {
