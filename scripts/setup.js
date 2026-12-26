@@ -15,10 +15,12 @@ for (const name of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) {
   await copyFile(new URL(`wasm/${name}`, pkg), new URL(name, vendor));
 }
 
-const model = new URL('pose_landmarker_full.bin', vendor);
+// Some web hosts refuse to serve unknown binary types, so the model is stored as text.
+const model = new URL('pose_landmarker_full.json', vendor);
 if (await access(model).then(() => false, () => true)) {
   const res = await fetch(MODEL_URL);
   if (!res.ok) throw new Error(`Model download failed: HTTP ${res.status}`);
-  await writeFile(model, Buffer.from(await res.arrayBuffer()));
+  const base64 = Buffer.from(await res.arrayBuffer()).toString('base64');
+  await writeFile(model, JSON.stringify({ base64 }));
 }
 console.log('Body tracking is ready in app/vendor.');

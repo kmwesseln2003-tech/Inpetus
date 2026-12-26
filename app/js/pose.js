@@ -12,9 +12,9 @@ async function load() {
     wasmLoaderPath: new URL('vision_wasm_internal.js', vendor).href,
     wasmBinaryPath: new URL('vision_wasm_internal.wasm', vendor).href,
   };
-  const res = await fetch(new URL('pose_landmarker_full.bin', vendor));
+  const res = await fetch(new URL('pose_landmarker_full.json', vendor));
   if (!res.ok) throw new Error('The body-tracking model did not load. Check your connection and try again.');
-  const model = new Uint8Array(await res.arrayBuffer());
+  const model = Uint8Array.from(atob((await res.json()).base64), (c) => c.charCodeAt(0));
   const create = (delegate) => PoseLandmarker.createFromOptions(files, {
     baseOptions: { modelAssetBuffer: model.slice(), delegate },
     runningMode: 'IMAGE', numPoses: 3,
