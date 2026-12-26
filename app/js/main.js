@@ -1,3 +1,4 @@
+import { clipUrl, readJson } from './files.js';
 import { $, el, link } from './dom.js';
 import { analyse } from './analyse.js';
 import { coach } from './coach.js';
@@ -263,9 +264,7 @@ async function loadSample(id) {
   pause();
   state.sample = true;
   if (!samples) {
-    const res = await fetch('sample/sample.json');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    samples = await res.json();
+    samples = await readJson('sample/sample.json');
   }
   if (!state.sample) return;
   const sample = samples.find((s) => s.id === id) ?? samples[0];
@@ -282,9 +281,8 @@ async function loadSample(id) {
   refresh();
   // The numbers come ready-made; the pictures are read from the videos meanwhile.
   await Promise.all(state.clips.map(async (clip) => {
-    const type = document.createElement('video').canPlayType('video/webm; codecs="vp9"') ? 'webm' : 'mp4';
     try {
-      const video = await openVideo(`sample/${clip.file}.${type}`);
+      const video = await openVideo(clipUrl(clip.file));
       const { images } = await extractFrames(video, clip.read);
       if (state.clips.includes(clip)) clip.images = images; else releaseFrames(images);
     } catch { /* the skeleton still plays without the picture */ }

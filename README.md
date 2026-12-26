@@ -14,6 +14,14 @@ npm start
 
 Open the address it prints. A phone on the same Wi-Fi can use the second address.
 
+### As one file
+
+`npm run build` (after `npm run setup`) writes `dist/Inpetus.html`, about 46 MB. It holds the whole app and the examples. Double-click it to open it in a browser. It needs no server and no internet connection, and a policy in the page blocks every network request. Saved swings stay in the browser that saved them.
+
+### As a website
+
+The **Website** workflow puts the app on GitHub Pages. It only runs when started by hand, because anyone with the link can then open the app. Set **Settings > Pages > Source** to **GitHub Actions** first.
+
 ## Use it
 
 1. The page opens on an example swing.
@@ -25,10 +33,11 @@ Film at 60 frames per second or more, hold the phone still, and keep the whole b
 
 ## How it is built
 
-Plain HTML, CSS and JavaScript modules, with no build step. `npm test` runs the tests, which check each measurement against a stick figure with known angles.
+Plain HTML, CSS and JavaScript modules. Only the single-file copy needs a build step. `npm test` runs the tests, which check each measurement against a stick figure with known angles.
 
 | File | Job |
 | --- | --- |
+| `app/js/files.js` | Loads the app's own files (`scripts/packed/files.js` in the single-file copy) |
 | `app/js/video.js` | Reads stills around contact |
 | `app/js/pose.js` | Follows the hitter with MediaPipe Pose |
 | `app/js/camera.js` | Cancels camera movement |
