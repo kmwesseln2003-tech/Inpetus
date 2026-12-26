@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inpetus swing coach</title>
+<meta name="claude:search" content="A volleyball swing coach. Add phone videos of one swing from several camera angles, mark ball contact, and the page tracks the hitter's body, measures the jump, arm load, contact and landing, then names the one or two things to work on with drills. Opens on an example swing with a skeleton drawn over the video.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="band bar">
+  <h1>Inpetus</h1>
+  <fieldset class="switch" id="surface">
+    <legend class="hidden">Surface</legend>
+    <label><input type="radio" name="surface" id="surface-indoor" value="indoor" checked><span>Indoor</span></label>
+    <label><input type="radio" name="surface" id="surface-beach" value="beach"><span>Beach</span></label>
+  </fieldset>
+  <label class="button" for="files">Add videos</label>
+  <input class="hidden" type="file" id="files" accept="video/*" multiple>
+</header>
+
+<main>
+  <section class="band stage" aria-label="Your swing">
+    <p id="note" class="note" role="status">Loading the example…</p>
+    <div class="row">
+      <label id="example-pick" class="pick" hidden>Example <select id="example"></select></label>
+      <label class="pick">Hits with <select id="hand"><option value="right">Right hand</option><option value="left">Left hand</option></select></label>
+    </div>
+    <div id="clips" class="clips"></div>
+    <div class="transport">
+      <button id="play" type="button">Play</button>
+      <button id="back" type="button" aria-label="Back one frame">‹</button>
+      <button id="next" type="button" aria-label="Forward one frame">›</button>
+      <input id="scrub" type="range" aria-label="Position in the swing">
+      <label class="pick">Speed
+        <select id="speed"><option value="0.125">⅛</option><option value="0.25" selected>¼</option><option value="0.5">½</option><option value="1">Full</option></select>
+      </label>
+    </div>
+    <div id="moments" class="moments" role="group" aria-label="Jump to a moment"></div>
+  </section>
+
+  <section class="band focus" aria-labelledby="focus-title">
+    <h2 id="focus-title">Work on this first</h2>
+    <div id="focus" class="cards"></div>
+  </section>
+
+  <section class="band" aria-labelledby="drills-title">
+    <h2 id="drills-title">Drills for your next session</h2>
+    <div id="drills" class="drills"></div>
+  </section>
+
+  <section class="band checks" aria-labelledby="checks-title">
+    <h2 id="checks-title">Every check</h2>
+    <p id="tally"></p>
+    <div id="checks"></div>
+  </section>
+
+  <section class="band" aria-labelledby="history-title">
+    <h2 id="history-title">Your saved swings</h2>
+    <div class="row">
+      <button id="save" type="button">Save this result</button>
+      <span id="saved" role="status"></span>
+    </div>
+    <div id="history"></div>
+  </section>
+
+  <section class="band about">
+    <h2>How it works</h2>
+    <p>The page follows 33 points on your body and measures angles and timing in the picture. Each result is compared with a range drawn from published research and coaching articles. A body tracker cannot see the ball, which is why you mark contact yourself.</p>
+    <p><strong>Film it well.</strong> Use 60 frames per second or more, or slow motion. Hold the phone still at about waist height, fit your whole body in the picture from approach to landing, and film from the side and from behind. Two takes of a similar swing work if you have one phone.</p>
+    <p><strong>What it cannot do.</strong> Angles come from flat video, so an arm or leg pointing at the camera reads wrong. Treat a number near the edge of a range as fine. It is not medical advice, and pain is a reason to see a professional.</p>
+    <details><summary>Sources</summary><ul id="sources"></ul></details>
+    <p id="credit"></p>
+  </section>
+</main>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <h2 id="editor-title">Mark contact</h2>
+  <p id="editor-help">Move to the frame where the hand meets the ball, then tap the middle of the hitter's body.</p>
+  <div class="viewer"><video id="editor-video" muted playsinline preload="auto"></video><span id="target" hidden></span></div>
+  <div class="transport">
+    <button id="ed-back" type="button" aria-label="Back one frame">‹</button>
+    <button id="ed-next" type="button" aria-label="Forward one frame">›</button>
+    <input id="ed-scrub" type="range" min="0" step="any" value="0" aria-label="Position in the video">
+  </div>
+  <div class="fields">
+    <label>Filmed from <select id="ed-view"><option value="">Work it out</option><option value="side">Side</option><option value="behind">Behind</option><option value="front">Front</option><option value="diagonal">Diagonal</option></select></label>
+    <label>Video plays at <select id="ed-slow"><option value="1">Normal speed</option><option value="2">2× slow motion</option><option value="4">4× slow motion</option><option value="8">8× slow motion</option></select></label>
+  </div>
+  <p id="ed-status" role="status"></p>
+  <progress id="ed-progress" max="1" value="0" hidden></progress>
+  <div class="row">
+    <button id="ed-go" type="button" class="main" disabled>Analyze this angle</button>
+    <button id="ed-cancel" type="button">Cancel</button>
+  </div>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
