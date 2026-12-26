@@ -5,77 +5,91 @@
 <!-- The tracking library reports usage counts to Google. This keeps every request on this site. -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:">
 <title>Inpetus swing coach</title>
-<meta name="claude:search" content="A volleyball swing coach. Add phone videos of one swing from several camera angles, mark ball contact, and the page tracks the hitter's body, measures the jump, arm load, contact and landing, then names the one or two things to work on with drills. Opens on an example swing with a skeleton drawn over the video.">
+<meta name="claude:search" content="A volleyball swing coach. Add phone videos of one swing from several camera angles, mark ball contact, and the page tracks the hitter's body, measures the jump, arm load, contact and landing, then names the one or two things to work on with drills. Opens on an example swing, shown on a drawn court that turns to sand for beach, with the skeleton and the measured angle on the video.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ffd42e'/%3E%3Cpath d='M16 16 7 4M16 16l15 1M16 16 9 30' stroke='%230c4a4f' stroke-width='3'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="band bar">
-  <h1>Inpetus</h1>
-  <fieldset class="switch" id="surface">
-    <legend class="hidden">Surface</legend>
-    <label><input type="radio" name="surface" id="surface-indoor" value="indoor" checked><span>Indoor</span></label>
-    <label><input type="radio" name="surface" id="surface-beach" value="beach"><span>Beach</span></label>
-  </fieldset>
-  <label class="button" for="files">Add videos</label>
-  <input class="hidden" type="file" id="files" accept="video/*" multiple>
-</header>
-
 <main>
-  <section class="band stage" aria-label="Your swing">
-    <p id="note" class="note" role="status">Loading the example…</p>
+<section class="stage" aria-label="Your swing">
+  <div class="wall" aria-hidden="true"></div>
+  <div class="net" aria-hidden="true"></div>
+  <div class="floor" aria-hidden="true">
+    <svg viewBox="0 0 1200 300" preserveAspectRatio="none"><path class="court" d="M250 0H950L1290 300H-90Z"/><path class="lines" d="M250 0 -90 300M950 0 1290 300M188 55H1012"/></svg>
+  </div>
+
+  <header class="top">
+    <h1>Inpetus</h1>
+    <fieldset class="switch" id="surface">
+      <legend class="hidden">Surface</legend>
+      <label><input type="radio" name="surface" id="surface-indoor" value="indoor" checked><span>Indoor</span></label>
+      <label><input type="radio" name="surface" id="surface-beach" value="beach"><span>Beach</span></label>
+    </fieldset>
+    <label class="button" for="files">Add videos</label>
+    <input class="hidden" type="file" id="files" accept="video/*" multiple>
+  </header>
+
+  <div class="intro">
     <div id="examples" class="examples" role="group" aria-label="Examples" hidden></div>
-    <div class="row">
-      <label class="pick">Hits with <select id="hand"><option value="right">Right hand</option><option value="left">Left hand</option></select></label>
-    </div>
-    <div id="clips" class="clips"></div>
+    <p id="note" role="status">Loading the example…</p>
+  </div>
+
+  <div id="clips" class="clips"></div>
+
+  <div class="controls">
     <div class="transport">
       <button id="play" type="button" title="Space">Play</button>
-      <button id="back" type="button" aria-label="Back one frame">‹</button>
-      <button id="next" type="button" aria-label="Forward one frame">›</button>
+      <button id="back" type="button" class="step" aria-label="Back one frame"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4 7 10l6 6"/></svg></button>
+      <button id="next" type="button" class="step" aria-label="Forward one frame"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg></button>
       <input id="scrub" type="range" aria-label="Position in the swing">
-      <label class="pick" id="speed-pick">Speed
-        <select id="speed"><option value="0.125">⅛</option><option value="0.25" selected>¼</option><option value="0.5">½</option><option value="1">Full</option></select>
-      </label>
+      <select id="speed" aria-label="Playback speed"><option value="0.125">⅛ speed</option><option value="0.25" selected>¼ speed</option><option value="0.5">½ speed</option><option value="1">Full speed</option></select>
     </div>
     <div id="moments" class="moments" role="group" aria-label="Jump to a moment"></div>
-  </section>
-
-  <section class="band focus" aria-labelledby="focus-title">
-    <h2 id="focus-title">Work on this first</h2>
-    <div id="focus" class="cards"></div>
-  </section>
-
-  <section class="band" aria-labelledby="drills-title">
-    <h2 id="drills-title">Drills for your next session</h2>
-    <div id="drills" class="drills"></div>
-  </section>
-
-  <section class="band checks" aria-labelledby="checks-title">
-    <h2 id="checks-title">Every check</h2>
-    <p id="tally"></p>
-    <div id="checks"></div>
-  </section>
-
-  <section class="band" aria-labelledby="history-title">
-    <h2 id="history-title">Your saved swings</h2>
-    <div class="row">
-      <button id="save" type="button">Save this result</button>
-      <span id="saved" role="status"></span>
+    <div class="settings">
+      <label class="tick"><input type="checkbox" id="follow" checked> Zoom in on the hitter</label>
+      <label>Hits with <select id="hand"><option value="right">Right hand</option><option value="left">Left hand</option></select></label>
+      <div id="adjust"></div>
     </div>
-    <div id="history"></div>
-  </section>
+  </div>
 
-  <section class="band about">
-    <h2>How it works</h2>
-    <p>The page follows 33 points on your body and measures angles and timing in the picture. Each result is compared with a range drawn from published research and coaching articles. A body tracker cannot see the ball, which is why you mark contact yourself.</p>
-    <p><strong>Film it well.</strong> Use 60 frames per second or more, or slow motion. Hold the phone still at about waist height, fit your whole body in the picture from approach to landing, and film from the side and from behind. Two takes of a similar swing work if you have one phone.</p>
-    <p><strong>What it cannot do.</strong> Angles come from flat video, so an arm or leg pointing at the camera reads wrong. Treat a number near the edge of a range as fine. It is not medical advice, and pain is a reason to see a professional.</p>
-    <details><summary>Sources</summary><ul id="sources"></ul></details>
-    <p id="credit"></p>
+  <section class="verdict" aria-labelledby="focus-title">
+    <h2 id="focus-title">Work on this first</h2>
+    <div id="focus"></div>
+    <a class="score" href="#checks-title"><span id="pips" class="pips" aria-hidden="true"></span><span id="tally"></span></a>
   </section>
+</section>
+
+<section class="band practice" aria-labelledby="drills-title">
+  <h2 id="drills-title">Drills for your next session</h2>
+  <div id="drills" class="drills"></div>
+</section>
+
+<section class="band" aria-labelledby="checks-title">
+  <h2 id="checks-title">Every check</h2>
+  <div id="checks"></div>
+</section>
+
+<section class="band saves" aria-labelledby="history-title">
+  <div>
+    <h2 id="history-title">Your saved swings</h2>
+    <button id="save" type="button" class="main">Save this result</button>
+    <span id="saved" role="status"></span>
+  </div>
+  <div id="history"></div>
+</section>
+
+<section class="band about">
+  <h2>How it works</h2>
+  <div class="columns">
+    <div><h3>What it does</h3><p>The page follows 33 points on your body and measures angles and timing in the picture. Each result is compared with a range drawn from published research and coaching articles. A body tracker cannot see the ball, which is why you mark contact yourself.</p></div>
+    <div><h3>Film it well</h3><p>Use 60 frames per second or more, or slow motion. Hold the phone still at about waist height, fit your whole body in the picture from approach to landing, and film from the side and from behind. Two takes of a similar swing work if you have one phone.</p></div>
+    <div><h3>What it cannot do</h3><p>Angles come from flat video, so an arm or leg pointing at the camera reads wrong. Treat a number near the edge of a range as fine. It is not medical advice, and pain is a reason to see a professional.</p></div>
+  </div>
+  <details><summary>Sources</summary><ul id="sources"></ul></details>
+  <p id="credit"></p>
+</section>
 </main>
 <p id="drop" class="drop" hidden>Drop your swing videos here</p>
 
