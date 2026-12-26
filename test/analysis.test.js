@@ -5,6 +5,7 @@ import { facing, findEvents, guessHand, guessView } from '../app/js/events.js';
 import { measure } from '../app/js/metrics.js';
 import { coach, scoreCheck } from '../app/js/coach.js';
 import { CHECKS, DRILLS, SOURCES } from '../app/js/rubric.js';
+import { slowerThanLife } from '../app/js/speed.js';
 import { figure } from './figure.js';
 
 function analyse(options) {
@@ -100,6 +101,22 @@ test('a clip that starts after the arms peak gives no backswing', () => {
   assert.equal(measure({ frames: frames.slice(cut), events: late, hand: 'right', fps }).backswing, null);
 });
 
+test('an arm the body hides after contact is not a short follow-through', () => {
+  const { frames, contact, fps } = figure({ fps: 60 });
+  const events = findEvents(frames, contact, fps, 'right');
+  const run = () => measure({ frames, events, hand: 'right', fps }).followThrough;
+  assert.ok(run());
+  for (const f of frames.slice(contact + 4)) side(f, 'right', 'Wrist').v = 0.2;
+  assert.equal(run(), null);
+});
+
+test('a side-on check taken while facing the camera is never a fix', () => {
+  const lean = (turned) => coach([{ id: 'a', view: 'side', metrics: { trunkLean: { value: -5, vis: 1, at: 3, turned } } }], 'indoor');
+  assert.equal(lean(false).focus.length, 1);
+  assert.equal(lean(true).focus.length, 0);
+  assert.equal(lean(true).results.find((r) => r.check.id === 'trunkLean').turned, true);
+});
+
 test('the better camera angle wins, and a conflict lowers trust', () => {
   const clip = (id, view, value) => ({ id, view, metrics: { contactShoulder: { value, vis: 0.9, at: 1 } } });
   const plan = coach([clip('s', 'diagonal', 90), clip('b', 'behind', 131)], 'indoor');
@@ -143,4 +160,10 @@ test('every check and drill points at a real source', () => {
     for (const d of c.drills) assert.ok(DRILLS[d], `${c.id}: ${d}`);
   }
   for (const [id, d] of Object.entries(DRILLS)) assert.ok(SOURCES[d.source], id);
+});
+
+test('slow motion left unmarked is noticed from how the body falls', () => {
+  const { frames, contact } = figure({ fps: 120 });
+  assert.equal(slowerThanLife(frames, contact, 120), 1);
+  assert.ok(slowerThanLife(frames, contact, 30) >= 2);
 });
