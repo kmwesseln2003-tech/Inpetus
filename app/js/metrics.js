@@ -49,10 +49,12 @@ export function measure(clip) {
   const out = {};
   const beforePlant = e.plant - span(0.45);
 
-  // Report the arm that went back further, but only if the camera could see that
-  // arm for most of the backswing. A hidden arm would read as a short one.
-  const swings = ['left', 'right'].filter((s) => mostly(beforePlant, e.takeoff, armBehind(s))).map((s) => extreme(beforePlant, e.takeoff, 1, armBehind(s))).filter(Boolean);
-  out.backswing = swings.sort((a, b) => b.value - a.value)[0] ?? null;
+  // Both arms go back together, so in each frame read the one the camera sees best.
+  // From the side the tracker can swap left and right, so one arm alone has gaps.
+  const swing = (f) => ['left', 'right'].map((s) => armBehind(s)(f)).sort((a, b) => b.vis - a.vis)[0];
+  out.backswing = mostly(beforePlant, e.takeoff, swing) ? extreme(beforePlant, e.takeoff, 1, swing) : null;
+  // Furthest back on the very first frame means the clip starts after the real peak.
+  if (out.backswing?.at === 0) out.backswing = null;
 
   out.trunkLean = extreme(beforePlant, e.takeoff, 1, (f) => {
     const t = torso(f);
@@ -69,7 +71,10 @@ export function measure(clip) {
     const w = side(f, off, 'Wrist'), s = side(f, off, 'Shoulder');
     return { value: (s.y - w.y) / T, vis: visible(w, s) };
   });
-  out.armLoad = extreme(e.takeoff, e.contact - 1, -1, (f) => elbow(f, hand));
+  // The arm is most bent behind the head, where the camera can lose it. Reading only
+  // the frames either side would call a well bent arm straight.
+  const loading = (f) => elbow(f, hand);
+  out.armLoad = mostly(e.takeoff, e.contact - 1, loading) ? extreme(e.takeoff, e.contact - 1, -1, loading) : null;
   // No elbow folds this far. The arm is pointing at the camera, so do not trust it.
   if (out.armLoad?.value < 30) out.armLoad = null;
 

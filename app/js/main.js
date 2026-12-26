@@ -274,6 +274,7 @@ async function loadSample(id) {
   $('example-pick').hidden = false;
   state.clips = sample.clips.map(unpack);
   state.time = 0;
+  $(sample.surface === 'beach' ? 'surface-beach' : 'surface-indoor').checked = true;
   $('note').textContent = `${sample.note} Loading the pictures…`;
   $('credit').replaceChildren(text('Example videos: '), ...sample.clips.flatMap((c, i) =>
     [text(i ? ', ' : ''), el('a', { href: c.page, target: '_blank', rel: 'noopener' }, `“${c.title}” by ${c.author}`)]),
